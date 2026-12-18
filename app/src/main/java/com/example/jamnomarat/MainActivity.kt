@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,8 @@ private val KeyPurple = Color(0xFFCE93D8)
 private val ClearSalmon = Color(0xFFFFAB91)
 private val TrayTeal = Color(0xFF26A69A)
 private val Ink = Color.Black
+
+private val AppFont = FontFamily(Font(R.font.vazir_bold, FontWeight.Bold))
 
 // Scores are kept as quarter-points (Int) so 0.25 + 0.25 never drifts.
 private const val FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
@@ -106,13 +110,13 @@ private fun GradeSumScreen() {
                 Text(
                     text = "نمره‌ها رو از دکمه‌های پایین بزن",
                     color = Ink.copy(alpha = 0.7f),
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    style = TextStyle(fontFamily = AppFont, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                 )
             } else {
                 Text(
                     text = entries.joinToString(" + ") { fmtScore(it) },
                     color = Ink,
-                    style = TextStyle(
+                    style = TextStyle(fontFamily = AppFont, 
                         fontSize = 30.sp,
                         lineHeight = 50.sp,
                         fontWeight = FontWeight.Bold
@@ -132,7 +136,7 @@ private fun GradeSumScreen() {
             Text(
                 text = "جمع بارم = ${fmtTotal(entries.sum())}",
                 color = Color(0xFF222222),
-                style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                style = TextStyle(fontFamily = AppFont, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             )
         }
 
@@ -161,7 +165,7 @@ private fun GradeSumScreen() {
                             Text(
                                 text = fmtScore(q),
                                 color = Ink,
-                                style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                style = TextStyle(fontFamily = AppFont, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                             )
                         }
                     }
@@ -190,7 +194,7 @@ private fun GradeSumScreen() {
                 Text(
                     text = "پاک کردن",
                     color = Ink,
-                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(fontFamily = AppFont, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 )
             }
         }
