@@ -469,6 +469,7 @@ private fun GradeSumScreen(dark: Boolean) {
                                 .tapOrLong(
                                     onClick = {
                                         buzzer.tap()
+                                        cleared = null // a new score dismisses the restore bar
                                         update { it.copy(entries = it.entries + v) }
                                     },
                                     onLongClick = {
