@@ -668,6 +668,9 @@ private fun GradeSumScreen(dark: Boolean) {
             },
             onDismiss = { editField = null },
             onConfirm = { v ->
+                // a name that was typed and confirmed (or picked) is always kept in the saved list
+                val list = when (f) { 0 -> schools; 1 -> classes; else -> exams }
+                if (v.isNotBlank() && v !in list) list.add(v)
                 when (f) { 0 -> school = v; 1 -> cls = v; else -> exam = v }
                 editField = null
             }
@@ -1078,7 +1081,7 @@ private fun MemoryDialog(
                         BarChart(scores = scores, avg = scores.sum().toDouble() / scores.size, lineColor = accent)
                     }
 
-                    items.forEachIndexed { k, iv ->
+                    if (listOnly) items.forEachIndexed { k, iv ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "${(k + 1).toString().toFa()}) ${fmtTotal(iv.value.score)}",
@@ -1089,7 +1092,7 @@ private fun MemoryDialog(
                             TextButton(onClick = { onDelete(iv.index) }) { Text("حذف", style = body) }
                         }
                     }
-                    TextButton(onClick = {
+                    if (listOnly) TextButton(onClick = {
                         if (confirmDelete) {
                             onDeleteGroup(sel)
                             confirmDelete = false
