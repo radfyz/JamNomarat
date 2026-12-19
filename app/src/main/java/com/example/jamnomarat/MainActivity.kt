@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -201,7 +202,10 @@ private data class Snap(
     val school: String,
     val cls: String,
     val exam: String,
-    val memory: List<Mem>
+    val memory: List<Mem>,
+    val schools: List<String>,
+    val classes: List<String>,
+    val exams: List<String>
 )
 
 private fun saveAll(prefs: SharedPreferences, snap: Snap) {
@@ -226,8 +230,21 @@ private fun saveAll(prefs: SharedPreferences, snap: Snap) {
         .putString("class", snap.cls)
         .putString("exam", snap.exam)
         .putString("memory", mem.toString())
+        .putString("saved_schools", JSONArray(snap.schools).toString())
+        .putString("saved_classes", JSONArray(snap.classes).toString())
+        .putString("saved_exams", JSONArray(snap.exams).toString())
     ed.remove("cleared") // the restore bar is temporary now, nothing to keep
     ed.apply()
+}
+
+private fun loadNames(prefs: SharedPreferences, key: String): List<String> {
+    val json = prefs.getString(key, null) ?: return emptyList()
+    return try {
+        val arr = JSONArray(json)
+        (0 until arr.length()).map { arr.getString(it) }.filter { it.isNotBlank() }
+    } catch (e: Exception) {
+        emptyList()
+    }
 }
 
 private fun loadMemory(prefs: SharedPreferences): List<Mem> {
@@ -314,13 +331,19 @@ private fun GradeSumScreen(dark: Boolean) {
     var memMark by remember { mutableStateOf<Pair<Int, List<Int>>?>(null) }
     var editField by remember { mutableStateOf<Int?>(null) } // 0 school, 1 class, 2 exam
     var showMemory by remember { mutableStateOf(false) }
+    // true when opened from "show memory": only the score list, no average and no chart
+    var memListOnly by remember { mutableStateOf(false) }
+    // names added from the edit dialogs, so they can be picked again later
+    val schools = remember { mutableStateListOf<String>().also { it.addAll(loadNames(prefs, "saved_schools")) } }
+    val classes = remember { mutableStateListOf<String>().also { it.addAll(loadNames(prefs, "saved_classes")) } }
+    val exams = remember { mutableStateListOf<String>().also { it.addAll(loadNames(prefs, "saved_exams")) } }
     var renameIdx by remember { mutableStateOf<Int?>(null) }
     var deleteIdx by remember { mutableStateOf<Int?>(null) }
     var editKey by remember { mutableStateOf<Int?>(null) }
     val listScroll = rememberScrollState()
 
     LaunchedEffect(Unit) {
-        snapshotFlow { Snap(sheets.toList(), cur, keys.toList(), school, cls, exam, memory.toList()) }
+        snapshotFlow { Snap(sheets.toList(), cur, keys.toList(), school, cls, exam, memory.toList(), schools.toList(), classes.toList(), exams.toList()) }
             .collect { saveAll(prefs, it) }
     }
 
@@ -519,6 +542,7 @@ private fun GradeSumScreen(dark: Boolean) {
                 background = Color(0xFFA5D6A7)
             ) {
                 if (added) {
+                    memListOnly = true
                     showMemory = true
                 } else if (sheet.entries.isEmpty()) {
                     Toast.makeText(context, "اول نمره وارد کن", Toast.LENGTH_SHORT).show()
@@ -529,6 +553,7 @@ private fun GradeSumScreen(dark: Boolean) {
                 }
             }
             PillButton(text = "میانگین", modifier = Modifier.weight(1f), background = KeyBlue) {
+                memListOnly = false
                 showMemory = true
             }
         }
@@ -632,6 +657,15 @@ private fun GradeSumScreen(dark: Boolean) {
             initial = when (f) { 0 -> school; 1 -> cls; else -> exam },
             limit = if (f == 0) 40 else 20,
             allowBlank = true,
+            addLabel = when (f) { 0 -> "افزودن مدرسه"; 1 -> "افزودن کلاس"; else -> "افزودن آزمون" },
+            saved = when (f) { 0 -> schools; 1 -> classes; else -> exams },
+            onAdd = { v ->
+                val list = when (f) { 0 -> schools; 1 -> classes; else -> exams }
+                if (v !in list) list.add(v)
+            },
+            onRemoveSaved = { v ->
+                when (f) { 0 -> schools; 1 -> classes; else -> exams }.remove(v)
+            },
             onDismiss = { editField = null },
             onConfirm = { v ->
                 when (f) { 0 -> school = v; 1 -> cls = v; else -> exam = v }
@@ -644,6 +678,7 @@ private fun GradeSumScreen(dark: Boolean) {
         MemoryDialog(
             memory = memory,
             curKey = cls to exam,
+            listOnly = memListOnly,
             onEdit = { idx, v -> if (idx in memory.indices) memory[idx] = memory[idx].copy(score = v) },
             onDelete = { idx -> if (idx in memory.indices) memory.removeAt(idx) },
             onDeleteGroup = { k -> memory.removeAll { it.cls == k.first && it.exam == k.second } },
@@ -816,6 +851,10 @@ private fun NameDialog(
     initial: String,
     limit: Int = 20,
     allowBlank: Boolean = false,
+    addLabel: String? = null,
+    saved: List<String> = emptyList(),
+    onAdd: ((String) -> Unit)? = null,
+    onRemoveSaved: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
@@ -826,12 +865,51 @@ private fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = body) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.take(limit) },
-                singleLine = true,
-                textStyle = body
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(limit) },
+                    singleLine = true,
+                    textStyle = body
+                )
+                if (addLabel != null && onAdd != null) {
+                    // saves the typed name to the list below
+                    TextButton(onClick = {
+                        val name = text.trim()
+                        if (name.isNotEmpty()) onAdd(name)
+                    }) { Text(addLabel, style = body) }
+                    if (saved.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 180.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            saved.forEach { s ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = s,
+                                        style = body,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickableNoRipple { onConfirm(s) }
+                                            .padding(vertical = 8.dp)
+                                    )
+                                    Text(
+                                        text = "✕",
+                                        style = body,
+                                        modifier = Modifier
+                                            .clickableNoRipple { onRemoveSaved?.invoke(s) }
+                                            .padding(8.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = {
@@ -946,6 +1024,7 @@ private fun KeyDialog(
 private fun MemoryDialog(
     memory: List<Mem>,
     curKey: Pair<String, String>,
+    listOnly: Boolean,
     onEdit: (Int, Int) -> Unit,
     onDelete: (Int) -> Unit,
     onDeleteGroup: (Pair<String, String>) -> Unit,
@@ -990,12 +1069,14 @@ private fun MemoryDialog(
                         )
                     }
 
-                    Text(
-                        text = "میانگین: ${fmtAvg(scores.sum(), scores.size)}",
-                        color = accent,
-                        style = body
-                    )
-                    BarChart(scores = scores, avg = scores.sum().toDouble() / scores.size, lineColor = accent)
+                    if (!listOnly) {
+                        Text(
+                            text = "میانگین: ${fmtAvg(scores.sum(), scores.size)}",
+                            color = accent,
+                            style = body
+                        )
+                        BarChart(scores = scores, avg = scores.sum().toDouble() / scores.size, lineColor = accent)
+                    }
 
                     items.forEachIndexed { k, iv ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
