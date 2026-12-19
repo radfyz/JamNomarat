@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.JamNomarat" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#F8BBD0</item>
+        <item name="android:statusBarColor">#F48FB1</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
