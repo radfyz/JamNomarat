@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.jamnomarat"
+    namespace = "com.example.baremplus"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.jamnomarat"
+        applicationId = "com.example.baremplus"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
